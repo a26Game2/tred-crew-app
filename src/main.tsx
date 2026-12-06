@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AppstoreOutlined, CalendarOutlined, CameraOutlined, CheckCircleOutlined, ClockCircleOutlined, EnvironmentOutlined, HistoryOutlined, LogoutOutlined, RightOutlined, UserOutlined, ReloadOutlined, CheckSquareOutlined, InfoCircleOutlined, StarOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, CalendarOutlined, CameraOutlined, CheckCircleOutlined, ClockCircleOutlined, EnvironmentOutlined, HistoryOutlined, LogoutOutlined, RightOutlined, UserOutlined, ReloadOutlined, InfoCircleOutlined, StarOutlined } from '@ant-design/icons';
 import { request, session, setSession, logout, type Session, type Attendance, type Assignment } from './api';
 import { rememberedUsername, rememberLogin } from './remember';
 import { AvatarCustomizer, CrewAvatar, DEFAULT_AVATAR, type AvatarConfig } from './crew-avatar';
@@ -96,8 +96,30 @@ function EvidenceModal({capture,onClose,onDone}:{capture:Capture;onClose:()=>voi
 }
 
 function EventDetails({assignment,open,onClose,onAttendance}:{assignment:Assignment;open?:Attendance;onClose:()=>void;onAttendance:()=>void}) {
-  const [tab,setTab]=useState<'info'|'attendance'|'checklist'|'guests'>('info'); const [checks,setChecks]=useState<Record<string,boolean>>({brief:false,uniform:false,equipment:false,communication:false}); const event=assignment.event;
-  return <div className="overlay" onClick={onClose}><section className="sheet event-details" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><div className="sheet-handle"/><div className="sheet-head"><div><div className="eyebrow">SỰ KIỆN CỦA BẠN</div><h2>{event.name}</h2></div><button className="close" onClick={onClose} aria-label="Đóng">×</button></div><div className="event-tabs"><button className={tab==='info'?'active':''} onClick={()=>setTab('info')}><InfoCircleOutlined/> Thông tin</button><button className={tab==='attendance'?'active':''} onClick={()=>setTab('attendance')}><ClockCircleOutlined/> Chấm công</button><button className={tab==='checklist'?'active':''} onClick={()=>setTab('checklist')}><CheckSquareOutlined/> Checklist</button><button className={tab==='guests'?'active':''} onClick={()=>setTab('guests')}><UserOutlined/> Khách</button></div>{tab==='info'&&<div className="event-detail-list"><div><span>Thời gian</span><strong>{event.timeConfirmed?`${date(event.startAt,true)} — ${clock(event.endAt)}`:`${date(event.startAt)} · Chưa xác định giờ`}</strong></div><div><span>Địa điểm</span><strong>{event.location || 'Chưa cập nhật'}</strong></div><div><span>Vai trò</span><strong>{assignment.employeeType.name}</strong></div><div><span>Mô tả</span><strong>{event.description || 'Chưa có mô tả cho sự kiện này.'}</strong></div></div>}{tab==='attendance'&&<div className="event-attendance"><span className="round-icon"><ClockCircleOutlined/></span><h3>{open?'Bạn đang check-in':'Chấm công sự kiện'}</h3><p>{open?`Đã check-in lúc ${clock(open.checkInAt)}. Hãy check-out khi hoàn thành.`:'Xác nhận thời gian bắt đầu hoặc kết thúc công việc của bạn.'}</p><button className="primary" onClick={onAttendance}>{open?'Check-out sự kiện':'Check-in sự kiện'} <RightOutlined/></button></div>}{tab==='checklist'&&<div className="event-checklist"><p>Hoàn thành các mục trước khi bắt đầu ca làm.</p>{[['brief','Đã đọc brief và timeline'],['uniform','Trang phục đúng yêu cầu'],['equipment','Đã chuẩn bị thiết bị cần thiết'],['communication','Nắm đầu mối liên hệ và cách giao tiếp']].map(([id,label])=><label key={id}><input type="checkbox" checked={!!checks[id]} onChange={e=>setChecks(current=>({...current,[id]:e.target.checked}))}/><span>{label}</span></label>)}</div>}{tab==='guests'&&<GuestCheckin embedded eventId={event.id} eventName={event.name} eventStartAt={event.startAt} onClose={onClose}/>}</section></div>;
+  const [tab,setTab]=useState<'info'|'attendance'|'checkin'|'gallery'>('info');
+  const [assigned,setAssigned]=useState(false);
+  const event=assignment.event;
+  useEffect(()=>{
+    let active=true;
+    setAssigned(false);
+    void request<{canEdit:boolean}>(`/guest-checkin/${event.id}`).then(result=>{if(active)setAssigned(result.canEdit)}).catch(()=>{if(active)setAssigned(false)});
+    return()=>{active=false};
+  },[event.id]);
+  return <div className="overlay" onClick={onClose}>
+    <section className="sheet event-details" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}>
+      <div className="sheet-handle"/>
+      <div className="sheet-head"><div><div className="eyebrow">SỰ KIỆN CỦA BẠN</div><h2>{event.name}</h2></div><button className="close" onClick={onClose} aria-label="Đóng">×</button></div>
+      <div className="event-tabs">
+        <button className={tab==='info'?'active':''} onClick={()=>setTab('info')}><InfoCircleOutlined/> Thông tin</button>
+        <button className={tab==='attendance'?'active':''} onClick={()=>setTab('attendance')}><ClockCircleOutlined/> Chấm công</button>
+        {assigned&&<button className={tab==='checkin'?'active':''} onClick={()=>setTab('checkin')}><UserOutlined/> Check-in</button>}
+        <button className={tab==='gallery'?'active':''} onClick={()=>setTab('gallery')}><CameraOutlined/> Gallery</button>
+      </div>
+      {tab==='info'&&<div className="event-detail-list"><div><span>Thời gian</span><strong>{event.timeConfirmed?`${date(event.startAt,true)} — ${clock(event.endAt)}`:`${date(event.startAt)} · Chưa xác định giờ`}</strong></div><div><span>Địa điểm</span><strong>{event.location || 'Chưa cập nhật'}</strong></div><div><span>Vai trò</span><strong>{assignment.employeeType.name}</strong></div><div><span>Mô tả</span><strong>{event.description || 'Chưa có mô tả cho sự kiện này.'}</strong></div></div>}
+      {tab==='attendance'&&<div className="event-attendance"><span className="round-icon"><ClockCircleOutlined/></span><h3>{open?'Bạn đang check-in':'Chấm công sự kiện'}</h3><p>{open?`Đã check-in lúc ${clock(open.checkInAt)}. Hãy check-out khi hoàn thành.`:'Xác nhận thời gian bắt đầu hoặc kết thúc công việc của bạn.'}</p><button className="primary" onClick={onAttendance}>{open?'Check-out sự kiện':'Check-in sự kiện'} <RightOutlined/></button></div>}
+      {(tab==='checkin'||tab==='gallery')&&<GuestCheckin embedded view={tab==='checkin'?'checkin':'gallery'} eventId={event.id} eventName={event.name} eventStartAt={event.startAt} onClose={onClose}/>}
+    </section>
+  </div>;
 }
 
 function CrewApp({user,onLogout}:{user:Session['user'];onLogout:()=>void}) {
