@@ -4,7 +4,7 @@ export type Attendance = { id: string; type: 'DAILY' | 'EVENT'; eventId: string 
 export type EventItem = { id: string; name: string; startAt: string; endAt: string; timeConfirmed: boolean; location: string | null; description: string | null };
 export type Assignment = { id: string; status: string; employeeType: { name: string }; event: EventItem };
 const key = 'tred-crew-session';
-const base = import.meta.env.DEV ? '/api/v1' : (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
+export const base = import.meta.env.DEV ? '/api/v1' : (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 export function session(): Session | null { try { return JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { return null; } }
 export function setSession(value: Session | null) { if (value) sessionStorage.setItem(key, JSON.stringify(value)); else sessionStorage.removeItem(key); window.dispatchEvent(new Event('crew-session')); }
 let refreshing: Promise<Session> | null = null;
